@@ -21,91 +21,107 @@ const diarySchema = new mongoose.Schema({
 const Diary = mongoose.models.Diary || mongoose.model('Diary', diarySchema);
 
 app.get('/', (req, res) => {
-  res.send(`
-    <!DOCTYPE html>
-    <html lang="ko">
-    <head>
-      <meta charset="UTF-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>나만의 일기장</title>
-      <style>
-        body { font-family: sans-serif; max-width: 650px; margin: 40px auto; padding: 0 20px; background: #f9f9fb; }
-        h1 { text-align: center; color: #333; }
-        .form-box { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 24px; }
-        input, textarea { width: 100%; box-sizing: border-box; margin-bottom: 10px; padding: 10px; border: 1px solid #ddd; border-radius: 5px; }
-        button { padding: 8px 14px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
-        .btn-add { background: #4f46e5; color: white; width: 100%; padding: 12px; }
-        .diary-item { background: #fff; padding: 16px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 12px; }
-        .diary-title { font-size: 18px; font-weight: bold; margin: 0 0 6px; }
-        .diary-date { font-size: 12px; color: #888; margin-bottom: 10px; }
-        .diary-content { white-space: pre-wrap; margin-bottom: 12px; color: #444; }
-        .btn-edit { background: #f59e0b; color: white; margin-right: 6px; }
-        .btn-del { background: #ef4444; color: white; }
-      </style>
-    </head>
-    <body>
-      <h1>나의 일기장</h1>
-      <div class="form-box">
-        <input type="text" id="title" placeholder="일기 제목을 입력하세요" />
-        <textarea id="content" rows="4" placeholder="오늘의 이야기를 적어보세요"></textarea>
-        <button class="btn-add" onclick="createDiary()">일기 저장하기</button>
-      </div>
-      <div id="diary-list"></div>
+  res.send(`<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>나의 일기장</title>
+  <style>
+    body { font-family: sans-serif; max-width: 650px; margin: 40px auto; padding: 0 20px; background: #f9f9fb; }
+    h1 { text-align: center; color: #333; }
+    .form-box { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 24px; }
+    input, textarea { width: 100%; box-sizing: border-box; margin-bottom: 10px; padding: 10px; border: 1px solid #ddd; border-radius: 5px; }
+    button { padding: 8px 14px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+    .btn-add { background: #4f46e5; color: white; width: 100%; padding: 12px; }
+    .diary-item { background: #fff; padding: 16px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 12px; }
+    .diary-title { font-size: 18px; font-weight: bold; margin: 0 0 6px; }
+    .diary-date { font-size: 12px; color: #888; margin-bottom: 10px; }
+    .diary-content { white-space: pre-wrap; margin-bottom: 12px; color: #444; }
+    .btn-edit { background: #f59e0b; color: white; margin-right: 6px; }
+    .btn-del { background: #ef4444; color: white; }
+  </style>
+</head>
+<body>
+  <h1>나의 일기장</h1>
+  <div class="form-box">
+    <input type="text" id="title" placeholder="일기 제목을 입력하세요" />
+    <textarea id="content" rows="4" placeholder="오늘의 이야기를 적어보세요"></textarea>
+    <button type="button" class="btn-add" onclick="createDiary()">일기 저장하기</button>
+  </div>
+  <div id="diary-list"></div>
 
-      <script>
-        async function loadDiaries() {
-          const res = await fetch('/api/diaries');
-          const diaries = await res.json();
-          const listEl = document.getElementById('diary-list');
-          listEl.innerHTML = diaries.map(d => \`
-            <div class="diary-item">
-              <div class="diary-title">\${d.title}</div>
-              <div class="diary-date">\${new Date(d.createdAt).toLocaleString('ko-KR')}</div>
-              <div class="diary-content">\${d.content}</div>
-              <button class="btn-edit" onclick="editDiary('\${d._id}', '\${encodeURIComponent(d.title)}', '\${encodeURIComponent(d.content)}')">수정</button>
-              <button class="btn-del" onclick="deleteDiary('\${d._id}')">삭제</button>
-            </div>
-          \`).join('');
-        }
+  <script>
+    async function loadDiaries() {
+      const res = await fetch('/api/diaries');
+      const diaries = await res.json();
+      const listEl = document.getElementById('diary-list');
+      listEl.innerHTML = diaries.map((d) => {
+        const encodedTitle = encodeURIComponent(d.title);
+        const encodedContent = encodeURIComponent(d.content);
+        const dateStr = new Date(d.createdAt).toLocaleString('ko-KR');
+        return '<div class="diary-item">' +
+          '<div class="diary-title">' + d.title + '</div>' +
+          '<div class="diary-date">' + dateStr + '</div>' +
+          '<div class="diary-content">' + d.content + '</div>' +
+          '<button type="button" class="btn-edit" onclick="editDiary(\'' + d._id + '\', \'' + encodedTitle + '\', \'' + encodedContent + '\')">수정</button>' +
+          '<button type="button" class="btn-del" onclick="deleteDiary(\'' + d._id + '\')">삭제</button>' +
+          '</div>';
+      }).join('');
+    }
 
-        async function createDiary() {
-          const title = document.getElementById('title').value.trim();
-          const content = document.getElementById('content').value.trim();
-          if (!title || !content) return alert('제목과 내용을 모두 입력하세요.');
-          await fetch('/api/diaries', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ title, content })
-          });
-          document.getElementById('title').value = '';
-          document.getElementById('content').value = '';
-          loadDiaries();
-        }
+    async function createDiary() {
+      const title = document.getElementById('title').value.trim();
+      const content = document.getElementById('content').value.trim();
+      if (!title || !content) {
+        alert('제목과 내용을 모두 입력하세요.');
+        return;
+      }
+      const res = await fetch('/api/diaries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, content })
+      });
+      if (!res.ok) {
+        alert('저장에 실패했습니다.');
+        return;
+      }
+      document.getElementById('title').value = '';
+      document.getElementById('content').value = '';
+      await loadDiaries();
+    }
 
-        async function editDiary(id, oldTitle, oldContent) {
-          const title = prompt('새 제목을 입력하세요:', decodeURIComponent(oldTitle));
-          if (title === null) return;
-          const content = prompt('새 내용을 입력하세요:', decodeURIComponent(oldContent));
-          if (content === null) return;
-          await fetch('/api/diaries/' + id, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ title, content })
-          });
-          loadDiaries();
-        }
+    async function editDiary(id, oldTitle, oldContent) {
+      const title = prompt('새 제목을 입력하세요:', decodeURIComponent(oldTitle));
+      if (title === null) return;
+      const content = prompt('새 내용을 입력하세요:', decodeURIComponent(oldContent));
+      if (content === null) return;
+      const res = await fetch('/api/diaries/' + id, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, content })
+      });
+      if (!res.ok) {
+        alert('수정에 실패했습니다.');
+        return;
+      }
+      await loadDiaries();
+    }
 
-        async function deleteDiary(id) {
-          if (!confirm('정말 삭제하시겠습니까?')) return;
-          await fetch('/api/diaries/' + id, { method: 'DELETE' });
-          loadDiaries();
-        }
+    async function deleteDiary(id) {
+      if (!confirm('정말 삭제하시겠습니까?')) return;
+      const res = await fetch('/api/diaries/' + id, { method: 'DELETE' });
+      if (!res.ok) {
+        alert('삭제에 실패했습니다.');
+        return;
+      }
+      await loadDiaries();
+    }
 
-        loadDiaries();
-      </script>
-    </body>
-    </html>
-  `);
+    loadDiaries();
+  </script>
+</body>
+</html>`);
 });
 
 app.get('/api/diaries', async (req, res) => {
