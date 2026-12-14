@@ -9,6 +9,9 @@ app.use(express.urlencoded({ extended: true }));
 let isConnected = false;
 async function connectDB() {
   if (isConnected) return;
+  if (!process.env.MONGODB_URI) {
+    throw new Error('MONGODB_URI 환경변수가 설정되지 않았습니다.');
+  }
   await mongoose.connect(process.env.MONGODB_URI);
   isConnected = true;
 }
@@ -68,20 +71,26 @@ const htmlPage = [
   '          headers: { "Content-Type": "application/json" },',
   '          body: JSON.stringify({ title: title, content: content })',
   '        });',
-  '        if (!res.ok) { alert("수정에 실패했습니다."); return; }',
+  '        var data = await res.json().catch(function() { return {}; });',
+  '        if (!res.ok) { alert("수정 실패: " + (data.error || res.status)); return; }',
   '        await loadDiaries();',
   '      } else if (btn.classList.contains("btn-del")) {',
   '        if (!confirm("정말 삭제하시겠습니까?")) return;',
   '        var resDel = await fetch("/api/diaries/" + id, { method: "DELETE" });',
-  '        if (!resDel.ok) { alert("삭제에 실패했습니다."); return; }',
+  '        var delData = await resDel.json().catch(function() { return {}; });',
+  '        if (!resDel.ok) { alert("삭제 실패: " + (delData.error || resDel.status)); return; }',
   '        await loadDiaries();',
   '      }',
   '    });',
   '    async function loadDiaries() {',
   '      var res = await fetch("/api/diaries");',
-  '      var diaries = await res.json();',
+  '      var data = await res.json().catch(function() { return []; });',
   '      var listEl = document.getElementById("diary-list");',
-  '      listEl.innerHTML = diaries.map(function(d) {',
+  '      if (!res.ok || !Array.isArray(data)) {',
+  '        listEl.innerHTML = "<div class=\\"diary-item\\">목록 불러오기 실패: " + (data.error || res.status) + "</div>";',
+  '        return;',
+  '      }',
+  '      listEl.innerHTML = data.map(function(d) {',
   '        var encTitle = encodeURIComponent(d.title);',
   '        var encContent = encodeURIComponent(d.content);',
   '        var dateStr = new Date(d.createdAt).toLocaleString("ko-KR");',
@@ -103,7 +112,8 @@ const htmlPage = [
   '        headers: { "Content-Type": "application/json" },',
   '        body: JSON.stringify({ title: title, content: content })',
   '      });',
-  '      if (!res.ok) { alert("저장에 실패했습니다."); return; }',
+  '      var data = await res.json().catch(function() { return {}; });',
+  '      if (!res.ok) { alert("저장 실패: " + (data.error || res.status)); return; }',
   '      document.getElementById("title").value = "";',
   '      document.getElementById("content").value = "";',
   '      await loadDiaries();',
@@ -124,6 +134,7 @@ app.get('/api/diaries', async (req, res) => {
     const diaries = await Diary.find().sort({ createdAt: -1 });
     res.json(diaries);
   } catch (err) {
+    console.error('GET /api/diaries error:', err);
     res.status(500).json({ error: err.message });
   }
 });
@@ -137,6 +148,7 @@ app.post('/api/diaries', async (req, res) => {
     });
     res.status(201).json(diary);
   } catch (err) {
+    console.error('POST /api/diaries error:', err);
     res.status(400).json({ error: err.message });
   }
 });
@@ -151,6 +163,7 @@ app.put('/api/diaries/:id', async (req, res) => {
     );
     res.json(updated);
   } catch (err) {
+    console.error('PUT /api/diaries error:', err);
     res.status(400).json({ error: err.message });
   }
 });
@@ -161,6 +174,7 @@ app.delete('/api/diaries/:id', async (req, res) => {
     await Diary.findByIdAndDelete(req.params.id);
     res.json({ message: '삭제 완료' });
   } catch (err) {
+    console.error('DELETE /api/diaries error:', err);
     res.status(400).json({ error: err.message });
   }
 });
